@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deteksi Keaslian Parfum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#EDF1F6;--panel:#fff;--ink:#13233B;--muted:#5B6B80;--line:#D5DDE8;--accent:#1F4FD8;--ok:#16917F;--warn:#C0392B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 28px;background:var(--ink);color:#fff}
+header h1{margin:0;font-size:19px;font-weight:600}
+header p{margin:0;font-size:13px;color:#9FB2CF}
+.status{display:flex;align-items:center;gap:8px;font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;background:#7A8CA6}
+.dot.on{background:#3DDC97}
+main{display:grid;grid-template-columns:340px 1fr;gap:20px;padding:20px 28px;max-width:1400px;margin:0 auto}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}
+.panel h2{margin:0 0 12px;font-size:15px;font-weight:600}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+select,input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font:inherit;color:var(--ink);background:#fff}
+button{font:inherit;cursor:pointer;border-radius:4px;padding:9px 14px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:#fff;color:var(--accent)}
+button.danger{background:#fff;color:var(--warn);border-color:var(--warn)}
+button:hover{filter:brightness(.94)}
+:focus-visible{outline:3px solid #9DB6FF;outline-offset:2px}
+.aktif{margin-top:12px;font-size:13px;color:var(--muted)}
+.aktif b{color:var(--ink)}
+.verdict{font-size:34px;font-weight:800;line-height:1.1;margin:2px 0 14px}
+.skor{display:grid;grid-template-columns:120px 1fr 40px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.bar{height:8px;background:#E6ECF4;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+.total{font-size:40px;font-weight:800;line-height:1}
+.total small{font-size:14px;font-weight:500;color:var(--muted);margin-left:6px}
+.perlabel{margin:12px 0 0;padding:0;list-style:none;font-size:13px}
+.perlabel li{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row select{width:auto;flex:1}
+.chartbox{position:relative;height:340px}
+.sensors{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.sensor{border:1px solid var(--line);border-left-width:5px;border-radius:4px;padding:8px 10px;background:#fff;text-align:left;color:var(--ink);font-weight:400}
+.sensor.off{opacity:.4}
+.sensor span{font-size:13px;color:var(--muted)}
+.sensor strong{display:block;font-size:26px;font-weight:800;line-height:1.2}
+.sensor .bar{height:5px;margin-top:6px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--muted)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+.kosong{color:var(--muted);font-size:14px}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:14px}header{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Deteksi Keaslian Parfum</h1>
+    <p>Original, Palsu, atau Campuran Alkohol</p>
+  </div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusTeks">Menunggu data</span></div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="panel">
+      <h2>Sesi pengukuran</h2>
+      <label for="label">Jenis sampel</label>
+      <select id="label"></select>
+      <label for="parfum">Nama parfum</label>
+      <input id="parfum" placeholder="Contoh: Parfum A">
+      <div class="row"><button id="mulai" style="flex:1">Mulai sesi baru</button></div>
+      <div class="aktif" id="aktif"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Estimasi sampel</h2>
+      <div id="prediksi" class="kosong">Belum ada data berlabel Original, Palsu, dan Campuran Alkohol untuk membandingkan.</div>
+    </section>
+
+    <section class="panel">
+      <h2>Data tersimpan</h2>
+      <div class="total"><span id="total">0</span><small>baris</small></div>
+      <ul class="perlabel" id="perlabel"></ul>
+      <div class="row">
+        <select id="sep" aria-label="Pemisah kolom CSV">
+          <option value=",">Pemisah koma</option>
+          <option value=";">Pemisah titik koma</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="expAll" style="flex:1">Ekspor semua CSV</button>
+        <button id="expSesi" class="ghost" style="flex:1">Ekspor sesi aktif</button>
+      </div>
+      <div class="row"><button id="reset" class="danger" style="flex:1">Hapus semua data</button></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel">
+      <h2>Pembacaan sensor (nilai ADC)</h2>
+      <div class="chartbox"><canvas id="grafik"></canvas></div>
+      <div class="sensors" id="sensors"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Data terbaru</h2>
+      <div class="scroll"><table id="tabel"></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const warna = ['#E4572E', '#1F4FD8', '#16917F', '#8E5BD6', '#C28B00', '#D6409F', '#5B6B80'];
+const nama = (k) => k.replace(/^mq(\d+)/i, 'MQ-$1').toUpperCase();
+const jam = (ts) => new Date(ts).toLocaleTimeString('en-GB');
+
+let sensors = [], hidden = new Set(), chart = null, sesiAktif = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || r.status);
+  return body;
+}
+
+function buatGrafik() {
+  if (chart) chart.destroy();
+  chart = new Chart($('#grafik'), {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: sensors.map((k, i) => ({
+        label: nama(k), key: k, data: [], hidden: hidden.has(k),
+        borderColor: warna[i % warna.length], backgroundColor: warna[i % warna.length],
+        borderWidth: 2, pointRadius: 0, tension: 0.25,
+      })),
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, title: { display: true, text: 'Nilai ADC' } },
+        x: { ticks: { maxTicksLimit: 8 } },
+      },
+    },
+  });
+}
+
+function renderGrafik(rows) {
+  chart.data.labels = rows.map((r) => jam(r.ts));
+  chart.data.datasets.forEach((d) => { d.data = rows.map((r) => r[d.key] ?? null); });
+  chart.update();
+}
+
+function renderSensor(last) {
+  $('#sensors').innerHTML = '';
+  sensors.forEach((k, i) => {
+    const v = last ? last[k] : null;
+    const b = document.createElement('button');
+    b.className = 'sensor' + (hidden.has(k) ? ' off' : '');
+    b.style.borderLeftColor = warna[i % warna.length];
+    b.title = 'Klik untuk sembunyikan atau tampilkan di grafik';
+    b.innerHTML = `<span>${nama(k)}</span><strong>${v ?? '-'}</strong><div class="bar"><i style="width:${Math.min(100, (v || 0) / 40.95)}%;background:${warna[i % warna.length]}"></i></div>`;
+    b.onclick = () => {
+      hidden.has(k) ? hidden.delete(k) : hidden.add(k);
+      chart.data.datasets[i].hidden = hidden.has(k);
+      chart.update();
+      b.classList.toggle('off');
+    };
+    $('#sensors').append(b);
+  });
+}
+
+function renderTabel(rows) {
+  const data = rows.slice(-8).reverse();
+  if (!data.length) { $('#tabel').innerHTML = '<tr><td class="kosong">Belum ada data masuk.</td></tr>'; return; }
+  $('#tabel').innerHTML =
+    `<tr><th>Waktu</th><th>Label</th>${sensors.map((k) => `<th>${nama(k)}</th>`).join('')}</tr>` +
+    data.map((r) => `<tr><td>${jam(r.ts)}</td><td>${r.label}</td>${sensors.map((k) => `<td>${r[k] ?? '-'}</td>`).join('')}</tr>`).join('');
+}
+
+function renderPrediksi(p) {
+  if (!p) return;
+  $('#prediksi').className = '';
+  $('#prediksi').innerHTML =
+    `<div class="verdict">${p.label}</div>` +
+    p.skor.map((s) => `<div class="skor"><span>${s.label}</span><div class="bar"><i style="width:${s.persen}%"></i></div><span>${s.persen}%</span></div>`).join('') +
+    '<div class="hint">Rata-rata 5 bacaan terakhir dibandingkan dengan data berlabel.</div>';
+}
+
+function renderStats(s) {
+  $('#total').textContent = s.total;
+  $('#perlabel').innerHTML = s.perLabel.map((x) => `<li><span>${x.label || '-'}</span><b>${x.n}</b></li>`).join('');
+  const aktif = s.terakhir && new Date(s.now) - new Date(s.terakhir) < 10000;
+  $('#dot').classList.toggle('on', !!aktif);
+  $('#statusTeks').textContent = aktif ? `${s.device} mengirim data` : s.terakhir ? `Data terakhir ${jam(s.terakhir)}` : 'Menunggu data';
+}
+
+function renderSesi({ sesi }) {
+  sesiAktif = sesi;
+  $('#aktif').innerHTML = `Sesi aktif: <b>${sesi.label}</b>, ${sesi.parfum}<br>ID ${sesi.id}`;
+}
+
+async function refresh() {
+  try {
+    const [d, stats, pred, sesi] = await Promise.all([api('/api/data?limit=120'), api('/api/stats'), api('/api/predict'), api('/api/sesi')]);
+    if (d.sensors.join() !== sensors.join()) { sensors = d.sensors; buatGrafik(); }
+    if (!chart) buatGrafik();
+    renderGrafik(d.rows);
+    renderSensor(d.rows[d.rows.length - 1]);
+    renderTabel(d.rows);
+    renderPrediksi(pred);
+    renderStats(stats);
+    renderSesi(sesi);
+  } catch (e) {
+    $('#dot').classList.remove('on');
+    $('#statusTeks').textContent = 'Server tidak terjangkau';
+  }
+}
+
+async function init() {
+  const { labels } = await api('/api/sesi');
+  $('#label').innerHTML = labels.map((l) => `<option>${l}</option>`).join('');
+  refresh();
+  setInterval(refresh, 2000);
+}
+
+$('#mulai').onclick = async () => {
+  await api('/api/sesi', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ label: $('#label').value, parfum: $('#parfum').value }),
+  });
+  refresh();
+};
+$('#expAll').onclick = () => { location.href = `/api/export.csv?sep=${encodeURIComponent($('#sep').value)}`; };
+$('#expSesi').onclick = () => {
+  if (sesiAktif) location.href = `/api/export.csv?sesi=${sesiAktif.id}&sep=${encodeURIComponent($('#sep').value)}`;
+};
+$('#reset').onclick = async () => {
+  if (!confirm('Hapus semua data tersimpan?')) return;
+  await api('/api/data', { method: 'DELETE' });
+  refresh();
+};
+
+init();
+</script>
+</body>
+</html>
